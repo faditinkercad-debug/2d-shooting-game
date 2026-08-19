@@ -1,0 +1,5254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2D Enemy Shooter</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #101820;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.hidden {
+    display: none !important;
+}
+
+button {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 5px;
+    color: white;
+    background: #087fe8;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #19a7ff;
+}
+
+button:disabled {
+    background: #555;
+    cursor: not-allowed;
+}
+
+/* HUD */
+
+#hud {
+    position: fixed;
+    left: 12px;
+    top: 12px;
+    z-index: 10;
+
+    color: white;
+    background: rgba(0,0,0,.78);
+
+    padding: 12px;
+    border-radius: 10px;
+
+    line-height: 1.55;
+    min-width: 200px;
+
+    pointer-events: none;
+}
+
+/* Controls */
+
+#controls {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    z-index: 20;
+}
+
+/* Screens */
+
+.screen {
+    position: fixed;
+    inset: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: rgba(0,0,0,.93);
+
+    z-index: 100;
+}
+
+.panel {
+    width: 780px;
+    max-width: 94%;
+    max-height: 90vh;
+
+    overflow-y: auto;
+
+    padding: 28px;
+
+    color: white;
+    text-align: center;
+
+    background: #192a33;
+
+    border: 2px solid #49616c;
+    border-radius: 16px;
+}
+
+.panel h1 {
+    margin-top: 0;
+}
+
+/* Difficulty */
+
+.difficulties {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.diff {
+    width: 190px;
+
+    padding: 15px;
+
+    border: 2px solid #53656e;
+    border-radius: 12px;
+
+    background: #253941;
+
+    cursor: pointer;
+}
+
+.diff.selected {
+    border-color: #00c8ff;
+    background: #16495d;
+}
+
+.easy {
+    color: #48ee65;
+}
+
+.medium {
+    color: #ffd338;
+}
+
+.hard {
+    color: #ff4141;
+}
+
+/* Shop */
+
+.shop {
+    display: grid;
+    grid-template-columns: repeat(2,1fr);
+    gap: 10px;
+}
+
+.weapon-card {
+    padding: 15px;
+    text-align: left;
+    background: #243941;
+    border-radius: 10px;
+}
+
+.weapon-card h3 {
+    margin-top: 0;
+    color: #55d9ff;
+}
+
+.price {
+    color: #ffd338;
+}
+
+/* Boss */
+
+#bossUI {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    width: 420px;
+    max-width: 55%;
+
+    z-index: 20;
+
+    text-align: center;
+    color: #ff3c3c;
+    font-weight: bold;
+}
+
+#bossBar {
+    height: 18px;
+
+    background: #222;
+
+    border: 2px solid #000;
+    border-radius: 10px;
+
+    overflow: hidden;
+}
+
+#bossHealth {
+    width: 100%;
+    height: 100%;
+    background: #e21d2d;
+}
+
+/* Messages */
+
+#message {
+    position: fixed;
+
+    left: 50%;
+    top: 25%;
+
+    transform: translate(-50%,-50%);
+
+    z-index: 30;
+
+    color: white;
+
+    font-size: 25px;
+    font-weight: bold;
+
+    text-align: center;
+
+    text-shadow: 0 2px 5px black;
+
+    pointer-events: none;
+}
+
+/* Reset save */
+
+.reset-save {
+    background: #b51d2b;
+}
+
+.reset-save:hover {
+    background: #e52a3b;
+}
+
+@media (max-width:650px) {
+
+    .shop {
+        grid-template-columns: 1fr;
+    }
+
+    #bossUI {
+        max-width: 75%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+
+<div id="hud">
+
+❤️ Health:
+<span id="healthText">100</span>
+
+<br>
+
+🔫 Weapon:
+<span id="weaponText">Pistol</span>
+
+<br>
+
+💥 Ammo:
+<span id="ammoText">12 / 12</span>
+
+<br>
+
+🪙 Coins:
+<span id="coinsText">0</span>
+
+<br>
+
+⭐ Level:
+<span id="levelText">1</span>
+
+<br>
+
+XP:
+<span id="xpText">0 / 100</span>
+
+<br>
+
+🎯 Score:
+<span id="scoreText">0</span>
+
+<br>
+
+🏆 Best:
+<span id="bestText">0</span>
+
+<br>
+
+🌊 Wave:
+<span id="waveText">1</span>
+
+<br>
+
+🔴 Red kills:
+<span id="redKillsText">0</span> / 10
+
+</div>
+
+
+<!-- CONTROLS -->
+
+<div id="controls">
+
+<button id="pauseButton">
+⏸ Pause
+</button>
+
+<button id="gunsButton">
+🔫 Guns
+</button>
+
+<button id="switchButton">
+🔄 Switch
+</button>
+
+</div>
+
+
+<!-- MESSAGE -->
+
+<div id="message"></div>
+
+
+<!-- BOSS -->
+
+<div id="bossUI">
+
+👑 BOSS
+
+<div id="bossBar">
+<div id="bossHealth"></div>
+</div>
+
+</div>
+
+
+<!-- START SCREEN -->
+
+<div id="startScreen" class="screen">
+
+<div class="panel">
+
+<h1>🎯 2D ENEMY SHOOTER</h1>
+
+<h3>Choose Difficulty</h3>
+
+<div class="difficulties">
+
+<div
+class="diff selected"
+data-difficulty="easy"
+>
+
+<h2 class="easy">EASY</h2>
+
+Easy enemies<br>
+Normal coins
+
+</div>
+
+<div
+class="diff"
+data-difficulty="medium"
+>
+
+<h2 class="medium">MEDIUM</h2>
+
+Medium enemies<br>
+More coins
+
+</div>
+
+<div
+class="diff"
+data-difficulty="hard"
+>
+
+<h2 class="hard">HARD</h2>
+
+Hard enemies<br>
+More coins
+
+</div>
+
+</div>
+
+<br>
+
+<button id="startButton">
+▶ START GAME
+</button>
+
+<button id="startGunsButton">
+🔫 GUNS
+</button>
+
+<br>
+
+<button
+id="resetSaveButton"
+class="reset-save"
+>
+🗑️ RESET ALL SAVE DATA
+</button>
+
+<p>
+
+WASD = Move<br>
+Mouse = Aim<br>
+Left Click = Shoot<br>
+R = Reload<br>
+1–7 = Switch Weapons<br>
+P = Pause<br>
+ESC = Exit Fullscreen
+
+</p>
+
+<p>
+💾 Your coins and weapons are automatically saved.
+</p>
+
+</div>
+
+</div>
+
+
+<!-- GUN SHOP -->
+
+<div id="gunScreen" class="screen hidden">
+
+<div class="panel">
+
+<h1>🔫 GUN SHOP</h1>
+
+<p>
+🪙 Coins:
+<span id="shopCoins">0</span>
+</p>
+
+<div class="shop">
+
+
+<div class="weapon-card">
+
+<h3>🔫 Pistol</h3>
+
+Damage: 20<br>
+Ammo: 12
+
+<br>
+
+FREE
+
+<br>
+
+<button data-equip="pistol">
+Equip
+</button>
+
+</div>
+
+
+<div class="weapon-card">
+
+<h3>💥 Shotgun</h3>
+
+Damage: 15 × 5<br>
+Ammo: 6
+
+<br>
+
+<span class="price">
+250 coins
+</span>
+
+<br>
+
+<button
+id="shotgunButton"
+data-weapon="shotgun"
+>
+Buy
+</button>
+
+</div>
+
+
+<div class="weapon-card">
+
+<h3>⚡ SMG</h3>
+
+Damage: 10<br>
+Ammo: 30
+
+<br>
+
+<span class="price">
+500 coins
+</span>
+
+<br>
+
+<button
+id="smgButton"
+data-weapon="smg"
+>
+Buy
+</button>
+
+</div>
+
+
+<div class="weapon-card">
+
+<h3>🎯 Rifle</h3>
+
+Damage: 45<br>
+Ammo: 15
+
+<br>
+
+<span class="price">
+1,000 coins
+</span>
+
+<br>
+
+<button
+id="rifleButton"
+data-weapon="rifle"
+>
+Buy
+</button>
+
+</div>
+
+
+<div class="weapon-card">
+
+<h3>🔥 Laser</h3>
+
+Damage: 75<br>
+Ammo: 20
+
+<br>
+
+<span class="price">
+2,500 coins
+</span>
+
+<br>
+
+<button
+id="laserButton"
+data-weapon="laser"
+>
+Buy
+</button>
+
+</div>
+
+
+<div class="weapon-card">
+
+<h3>☢️ Plasma</h3>
+
+Damage: 130<br>
+Ammo: 8
+
+<br>
+
+<span class="price">
+5,000 coins
+</span>
+
+<br>
+
+<button
+id="plasmaButton"
+data-weapon="plasma"
+>
+Buy
+</button>
+
+</div>
+
+
+<div class="weapon-card">
+
+<h3>💀 Railgun</h3>
+
+Damage: 350<br>
+Ammo: 4
+
+<br>
+
+<span class="price">
+10,000 coins
+</span>
+
+<br>
+
+<button
+id="railgunButton"
+data-weapon="railgun"
+>
+Buy
+</button>
+
+</div>
+
+
+</div>
+
+<br>
+
+<button id="closeGunsButton">
+Close
+</button>
+
+</div>
+
+</div>
+
+
+<!-- SWITCH -->
+
+<div id="switchScreen" class="screen hidden">
+
+<div class="panel">
+
+<h1>🔄 SWITCH WEAPON</h1>
+
+<div id="switchList"></div>
+
+<button id="closeSwitchButton">
+Close
+</button>
+
+</div>
+
+</div>
+
+
+<!-- PAUSE -->
+
+<div id="pauseScreen" class="screen hidden">
+
+<div class="panel">
+
+<h1>⏸ PAUSED</h1>
+
+<button id="continueButton">
+▶ Continue
+</button>
+
+<button id="pauseSwitchButton">
+🔄 Switch Weapon
+</button>
+
+<button id="pauseGunsButton">
+🔫 Guns
+</button>
+
+</div>
+
+</div>
+
+
+<!-- DEATH -->
+
+<div id="deathScreen" class="screen hidden">
+
+<div class="panel">
+
+<h1>💀 YOU DIED</h1>
+
+<h2>
+Score:
+<span id="finalScore">0</span>
+</h2>
+
+<h2>
+Wave:
+<span id="finalWave">1</span>
+</h2>
+
+<h2>
+Level:
+<span id="finalLevel">1</span>
+</h2>
+
+<h2>
+🪙 Coins:
+<span id="finalCoins">0</span>
+</h2>
+
+<p>
+Your coins and purchased weapons are safe.
+</p>
+
+<button id="playAgainButton">
+🔄 Play Again
+</button>
+
+<button id="deathSwitchButton">
+🔄 Switch Weapon
+</button>
+
+<button id="deathGunsButton">
+🔫 Guns
+</button>
+
+<button id="mainMenuButton">
+🏠 Main Menu
+</button>
+
+</div>
+
+</div>
+
+
+<script>
+"use strict";
+
+
+/* =====================================================
+   CANVAS
+===================================================== */
+
+const canvas =
+document.getElementById("gameCanvas");
+
+const ctx =
+canvas.getContext("2d");
+
+
+function resizeCanvas() {
+
+canvas.width =
+window.innerWidth;
+
+canvas.height =
+window.innerHeight;
+
+}
+
+resizeCanvas();
+
+window.addEventListener(
+"resize",
+resizeCanvas
+);
+
+
+/* =====================================================
+   SAVE SYSTEM
+===================================================== */
+
+/*
+IMPORTANT:
+
+Everything inside this object is saved
+inside the browser.
+
+The save survives:
+
+- Closing the game
+- Closing the browser
+- Restarting the computer
+- Dying
+- Starting another run
+
+As long as browser site data is not cleared.
+*/
+
+const SAVE_KEY =
+"enemyShooterSave_v1";
+
+
+const defaultSave = {
+
+coins: 0,
+
+bestScore: 0,
+
+difficulty: "easy",
+
+level: 1,
+
+xp: 0,
+
+xpNeeded: 100,
+
+equippedWeapon: "pistol",
+
+ownedWeapons: {
+
+pistol: true,
+
+shotgun: false,
+
+smg: false,
+
+rifle: false,
+
+laser: false,
+
+plasma: false,
+
+railgun: false
+
+}
+
+};
+
+
+let saveData =
+loadSave();
+
+
+function loadSave() {
+
+try {
+
+const saved =
+localStorage.getItem(
+SAVE_KEY
+);
+
+if (!saved) {
+
+return JSON.parse(
+JSON.stringify(
+defaultSave
+)
+);
+
+}
+
+
+const parsed =
+JSON.parse(saved);
+
+
+/*
+Merge saved data with defaults.
+
+This protects the game if we
+add something later.
+*/
+
+return {
+
+...JSON.parse(
+JSON.stringify(
+defaultSave
+)
+),
+
+...parsed,
+
+ownedWeapons: {
+
+...defaultSave.ownedWeapons,
+
+...(parsed.ownedWeapons || {})
+
+}
+
+};
+
+}
+catch(error) {
+
+console.warn(
+"Save data could not be loaded.",
+error
+);
+
+return JSON.parse(
+JSON.stringify(
+defaultSave
+)
+);
+
+}
+
+}
+
+
+function saveGame() {
+
+try {
+
+localStorage.setItem(
+
+SAVE_KEY,
+
+JSON.stringify(
+saveData
+)
+
+);
+
+}
+catch(error) {
+
+console.warn(
+"Save data could not be saved.",
+error
+);
+
+}
+
+}
+
+
+/*
+Save when the browser is closed
+or page is refreshed.
+*/
+
+window.addEventListener(
+"beforeunload",
+saveGame
+);
+
+
+/*
+Also save when browser becomes hidden.
+*/
+
+document.addEventListener(
+"visibilitychange",
+function() {
+
+if (
+document.visibilityState ===
+"hidden"
+) {
+
+saveGame();
+
+}
+
+}
+);
+
+
+/* =====================================================
+   WORLD
+===================================================== */
+
+const WORLD_WIDTH =
+2400;
+
+const WORLD_HEIGHT =
+1800;
+
+
+/* =====================================================
+   GAME STATE
+===================================================== */
+
+let gameRunning =
+false;
+
+let gamePaused =
+false;
+
+let score =
+0;
+
+let wave =
+1;
+
+let redKills =
+0;
+
+/*
+This is deliberately NOT saved.
+
+It belongs to the current run.
+*/
+
+let purpleSpawned =
+false;
+
+let enemies = [];
+
+let bullets = [];
+
+let enemyBullets = [];
+
+let particles = [];
+
+let bandages = [];
+
+let walls = [];
+
+let spawnTimer =
+0;
+
+let enemiesToSpawn =
+5;
+
+let messageTimer =
+0;
+
+
+/* =====================================================
+   DIFFICULTY
+===================================================== */
+
+let difficulty =
+saveData.difficulty || "easy";
+
+
+const difficultySettings = {
+
+easy: {
+
+health: .75,
+
+speed: .75,
+
+damage: .7,
+
+coins: 1
+
+},
+
+medium: {
+
+health: 1.25,
+
+speed: 1,
+
+damage: 1,
+
+coins: 2
+
+},
+
+hard: {
+
+health: 2,
+
+speed: 1.3,
+
+damage: 1.5,
+
+coins: 3
+
+}
+
+};
+
+
+/* =====================================================
+   PLAYER
+===================================================== */
+
+const player = {
+
+x:
+WORLD_WIDTH / 2,
+
+y:
+WORLD_HEIGHT / 2,
+
+radius: 20,
+
+speed: 4,
+
+health: 100,
+
+maxHealth: 100,
+
+level:
+saveData.level || 1,
+
+xp:
+saveData.xp || 0,
+
+xpNeeded:
+saveData.xpNeeded || 100,
+
+weapon:
+saveData.equippedWeapon || "pistol",
+
+angle: 0
+
+};
+
+
+/* =====================================================
+   CAMERA
+===================================================== */
+
+const camera = {
+
+x: 0,
+
+y: 0
+
+};
+
+
+/* =====================================================
+   WEAPONS
+===================================================== */
+
+const weapons = {
+
+pistol: {
+
+name: "Pistol",
+
+damage: 20,
+
+ammo: 12,
+
+maxAmmo: 12,
+
+fireRate: 250,
+
+bulletSpeed: 12,
+
+shots: 1,
+
+price: 0
+
+},
+
+shotgun: {
+
+name: "Shotgun",
+
+damage: 15,
+
+ammo: 6,
+
+maxAmmo: 6,
+
+fireRate: 700,
+
+bulletSpeed: 10,
+
+shots: 5,
+
+price: 250
+
+},
+
+smg: {
+
+name: "SMG",
+
+damage: 10,
+
+ammo: 30,
+
+maxAmmo: 30,
+
+fireRate: 90,
+
+bulletSpeed: 14,
+
+shots: 1,
+
+price: 500
+
+},
+
+rifle: {
+
+name: "Rifle",
+
+damage: 45,
+
+ammo: 15,
+
+maxAmmo: 15,
+
+fireRate: 320,
+
+bulletSpeed: 18,
+
+shots: 1,
+
+price: 1000
+
+},
+
+laser: {
+
+name: "Laser",
+
+damage: 75,
+
+ammo: 20,
+
+maxAmmo: 20,
+
+fireRate: 170,
+
+bulletSpeed: 20,
+
+shots: 1,
+
+price: 2500
+
+},
+
+plasma: {
+
+name: "Plasma",
+
+damage: 130,
+
+ammo: 8,
+
+maxAmmo: 8,
+
+fireRate: 500,
+
+bulletSpeed: 10,
+
+shots: 1,
+
+price: 5000
+
+},
+
+railgun: {
+
+name: "Railgun",
+
+damage: 350,
+
+ammo: 4,
+
+maxAmmo: 4,
+
+fireRate: 1000,
+
+bulletSpeed: 28,
+
+shots: 1,
+
+price: 10000
+
+}
+
+};
+
+
+/*
+Use saved ownership.
+*/
+
+const ownedWeapons =
+saveData.ownedWeapons;
+
+
+/* =====================================================
+   INPUT
+===================================================== */
+
+const keys = {};
+
+const mouse = {
+
+x: 0,
+
+y: 0,
+
+down: false
+
+};
+
+
+window.addEventListener(
+"keydown",
+function(event) {
+
+keys[
+event.key.toLowerCase()
+] = true;
+
+
+if (
+event.key.toLowerCase() ===
+"r"
+) {
+
+reload();
+
+}
+
+
+if (
+event.key.toLowerCase() ===
+"p"
+) {
+
+togglePause();
+
+}
+
+
+const number =
+Number(event.key);
+
+
+if (
+number >= 1 &&
+number <= 7
+) {
+
+const names = [
+
+"pistol",
+
+"shotgun",
+
+"smg",
+
+"rifle",
+
+"laser",
+
+"plasma",
+
+"railgun"
+
+];
+
+
+equipWeapon(
+names[number - 1]
+);
+
+}
+
+}
+);
+
+
+window.addEventListener(
+"keyup",
+function(event) {
+
+keys[
+event.key.toLowerCase()
+] = false;
+
+}
+);
+
+
+canvas.addEventListener(
+"mousemove",
+function(event) {
+
+mouse.x =
+event.clientX;
+
+mouse.y =
+event.clientY;
+
+}
+);
+
+
+canvas.addEventListener(
+"mousedown",
+function() {
+
+mouse.down =
+true;
+
+}
+);
+
+
+window.addEventListener(
+"mouseup",
+function() {
+
+mouse.down =
+false;
+
+}
+);
+
+
+/* =====================================================
+   FULLSCREEN
+===================================================== */
+
+function enterFullscreen() {
+
+if (
+!document.fullscreenElement
+) {
+
+const promise =
+document.documentElement
+.requestFullscreen();
+
+if (promise) {
+
+promise.catch(
+function() {}
+);
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   WALLS
+===================================================== */
+
+function createWalls() {
+
+walls = [];
+
+
+/* Outer */
+
+walls.push({
+
+x: 0,
+
+y: 0,
+
+w: WORLD_WIDTH,
+
+h: 30
+
+});
+
+
+walls.push({
+
+x: 0,
+
+y:
+WORLD_HEIGHT - 30,
+
+w: WORLD_WIDTH,
+
+h: 30
+
+});
+
+
+walls.push({
+
+x: 0,
+
+y: 0,
+
+w: 30,
+
+h: WORLD_HEIGHT
+
+});
+
+
+walls.push({
+
+x:
+WORLD_WIDTH - 30,
+
+y: 0,
+
+w: 30,
+
+h: WORLD_HEIGHT
+
+});
+
+
+/* Internal */
+
+walls.push({
+
+x: 350,
+
+y: 250,
+
+w: 500,
+
+h: 40
+
+});
+
+
+walls.push({
+
+x: 1100,
+
+y: 200,
+
+w: 40,
+
+h: 500
+
+});
+
+
+walls.push({
+
+x: 1400,
+
+y: 450,
+
+w: 550,
+
+h: 40
+
+});
+
+
+walls.push({
+
+x: 500,
+
+y: 900,
+
+w: 40,
+
+h: 500
+
+});
+
+
+walls.push({
+
+x: 900,
+
+y: 1100,
+
+w: 600,
+
+h: 40
+
+});
+
+
+walls.push({
+
+x: 1750,
+
+y: 850,
+
+w: 40,
+
+h: 500
+
+});
+
+
+walls.push({
+
+x: 1500,
+
+y: 1400,
+
+w: 500,
+
+h: 40
+
+});
+
+}
+
+
+/* =====================================================
+   COLLISION
+===================================================== */
+
+function circleRectangleCollision(
+cx,
+cy,
+radius,
+rectangle
+) {
+
+const closestX =
+Math.max(
+rectangle.x,
+Math.min(
+cx,
+rectangle.x +
+rectangle.w
+)
+);
+
+const closestY =
+Math.max(
+rectangle.y,
+Math.min(
+cy,
+rectangle.y +
+rectangle.h
+)
+);
+
+const dx =
+cx - closestX;
+
+const dy =
+cy - closestY;
+
+return (
+
+dx * dx +
+dy * dy
+
+<
+radius * radius
+
+);
+
+}
+
+
+function isWallCollision(
+x,
+y,
+radius
+) {
+
+for (
+const wall of walls
+) {
+
+if (
+circleRectangleCollision(
+x,
+y,
+radius,
+wall
+)
+) {
+
+return true;
+
+}
+
+}
+
+return false;
+
+}
+
+
+/* =====================================================
+   MOVEMENT
+===================================================== */
+
+function moveObject(
+object,
+dx,
+dy
+) {
+
+const nextX =
+object.x + dx;
+
+
+if (
+!isWallCollision(
+nextX,
+object.y,
+object.radius
+)
+) {
+
+object.x =
+nextX;
+
+}
+
+
+const nextY =
+object.y + dy;
+
+
+if (
+!isWallCollision(
+object.x,
+nextY,
+object.radius
+)
+) {
+
+object.y =
+nextY;
+
+}
+
+}
+
+
+/* =====================================================
+   RESET RUN
+===================================================== */
+
+function resetRun() {
+
+score = 0;
+
+wave = 1;
+
+redKills = 0;
+
+purpleSpawned = false;
+
+enemies = [];
+
+bullets = [];
+
+enemyBullets = [];
+
+particles = [];
+
+bandages = [];
+
+spawnTimer = 0;
+
+enemiesToSpawn = 5;
+
+createWalls();
+
+
+/*
+Purchased weapons remain.
+
+Coins remain.
+
+Level and XP remain.
+
+Only temporary run state resets.
+*/
+
+
+player.weapon =
+saveData.equippedWeapon;
+
+player.x =
+WORLD_WIDTH / 2;
+
+player.y =
+WORLD_HEIGHT / 2;
+
+player.health =
+100;
+
+player.maxHealth =
+100;
+
+player.level =
+saveData.level;
+
+player.xp =
+saveData.xp;
+
+player.xpNeeded =
+saveData.xpNeeded;
+
+
+for (
+const name in weapons
+) {
+
+weapons[name].ammo =
+weapons[name].maxAmmo;
+
+}
+
+}
+
+
+/* =====================================================
+   START GAME
+===================================================== */
+
+function startGame() {
+
+enterFullscreen();
+
+document
+.getElementById(
+"startScreen"
+)
+.classList.add(
+"hidden"
+);
+
+document
+.getElementById(
+"deathScreen"
+)
+.classList.add(
+"hidden"
+);
+
+resetRun();
+
+gameRunning =
+true;
+
+gamePaused =
+false;
+
+lastTime = 0;
+
+requestAnimationFrame(
+gameLoop
+);
+
+}
+
+
+/* =====================================================
+   PLAYER UPDATE
+===================================================== */
+
+function updatePlayer() {
+
+let dx = 0;
+
+let dy = 0;
+
+
+if (keys["w"])
+dy--;
+
+if (keys["s"])
+dy++;
+
+if (keys["a"])
+dx--;
+
+if (keys["d"])
+dx++;
+
+
+if (
+dx !== 0 ||
+dy !== 0
+) {
+
+const length =
+Math.hypot(
+dx,
+dy
+);
+
+dx /= length;
+
+dy /= length;
+
+moveObject(
+
+player,
+
+dx *
+player.speed,
+
+dy *
+player.speed
+
+);
+
+}
+
+
+const worldMouseX =
+mouse.x +
+camera.x;
+
+const worldMouseY =
+mouse.y +
+camera.y;
+
+
+player.angle =
+Math.atan2(
+
+worldMouseY -
+player.y,
+
+worldMouseX -
+player.x
+
+);
+
+
+/* Camera */
+
+camera.x =
+player.x -
+canvas.width / 2;
+
+camera.y =
+player.y -
+canvas.height / 2;
+
+
+camera.x =
+Math.max(
+
+0,
+
+Math.min(
+
+WORLD_WIDTH -
+canvas.width,
+
+camera.x
+
+)
+
+);
+
+
+camera.y =
+Math.max(
+
+0,
+
+Math.min(
+
+WORLD_HEIGHT -
+canvas.height,
+
+camera.y
+
+)
+
+);
+
+
+/* Bandages */
+
+for (
+let i =
+bandages.length - 1;
+
+i >= 0;
+
+i--
+) {
+
+const bandage =
+bandages[i];
+
+const distance =
+Math.hypot(
+
+player.x -
+bandage.x,
+
+player.y -
+bandage.y
+
+);
+
+
+if (
+distance <
+player.radius +
+bandage.radius
+) {
+
+player.health =
+Math.min(
+
+player.maxHealth,
+
+player.health +
+40
+
+);
+
+bandages.splice(
+i,
+1
+);
+
+showMessage(
+"🩹 +40 HEALTH"
+);
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   SHOOTING
+===================================================== */
+
+let shootCooldown = 0;
+
+function shoot() {
+
+if (!gameRunning)
+return;
+
+if (gamePaused)
+return;
+
+if (shootCooldown > 0)
+return;
+
+if (reloading)
+return;
+
+
+const gun =
+weapons[player.weapon];
+
+
+if (
+gun.ammo <= 0
+) {
+
+reload();
+
+return;
+
+}
+
+
+gun.ammo--;
+
+shootCooldown =
+gun.fireRate;
+
+
+for (
+let i = 0;
+
+i < gun.shots;
+
+i++
+) {
+
+let spread = 0;
+
+
+if (
+gun.shots > 1
+) {
+
+spread =
+(
+i -
+(gun.shots - 1) /
+2
+) *
+.10;
+
+}
+
+
+const angle =
+player.angle +
+spread;
+
+
+bullets.push({
+
+x: player.x,
+
+y: player.y,
+
+dx:
+Math.cos(angle) *
+gun.bulletSpeed,
+
+dy:
+Math.sin(angle) *
+gun.bulletSpeed,
+
+damage:
+gun.damage,
+
+radius:
+player.weapon ===
+"railgun"
+? 8
+: 5,
+
+weapon:
+player.weapon
+
+});
+
+}
+
+}
+
+
+/* =====================================================
+   RELOAD
+===================================================== */
+
+let reloading = false;
+
+let reloadTimer = 0;
+
+
+function reload() {
+
+if (reloading)
+return;
+
+
+const gun =
+weapons[player.weapon];
+
+
+if (
+gun.ammo >=
+gun.maxAmmo
+)
+return;
+
+
+reloading =
+true;
+
+reloadTimer =
+1000;
+
+}
+
+
+function updateReload() {
+
+if (!reloading)
+return;
+
+
+reloadTimer -= 16;
+
+
+if (
+reloadTimer <= 0
+) {
+
+weapons[player.weapon]
+.ammo =
+weapons[player.weapon]
+.maxAmmo;
+
+reloading =
+false;
+
+}
+
+}
+
+
+/* =====================================================
+   SPAWN POSITION
+===================================================== */
+
+function getRandomSpawnPosition() {
+
+for (
+let attempt = 0;
+
+attempt < 100;
+
+attempt++
+) {
+
+const x =
+60 +
+Math.random() *
+(
+WORLD_WIDTH -
+120
+);
+
+const y =
+60 +
+Math.random() *
+(
+WORLD_HEIGHT -
+120
+);
+
+
+if (
+isWallCollision(
+x,
+y,
+30
+)
+)
+continue;
+
+
+const distance =
+Math.hypot(
+
+x -
+player.x,
+
+y -
+player.y
+
+);
+
+
+if (
+distance > 450
+) {
+
+return {
+x,
+y
+};
+
+}
+
+}
+
+
+return {
+x: 100,
+y: 100
+};
+
+}
+
+
+/* =====================================================
+   SPAWN ENEMY
+===================================================== */
+
+function spawnEnemy(type) {
+
+const position =
+getRandomSpawnPosition();
+
+const settings =
+difficultySettings[
+difficulty
+];
+
+
+if (
+type === "boss"
+) {
+
+const hp =
+(
+1500 +
+wave *
+350
+) *
+settings.health;
+
+
+enemies.push({
+
+x: position.x,
+
+y: position.y,
+
+radius: 55,
+
+health: hp,
+
+maxHealth: hp,
+
+speed:
+.6 *
+settings.speed,
+
+damage:
+15 *
+settings.damage,
+
+type: "boss",
+
+shootTimer: 800
+
+});
+
+return;
+
+}
+
+
+if (
+type === "purple"
+) {
+
+const hp =
+300 *
+settings.health;
+
+
+enemies.push({
+
+x: position.x,
+
+y: position.y,
+
+radius: 27,
+
+health: hp,
+
+maxHealth: hp,
+
+speed:
+.8 *
+settings.speed,
+
+damage:
+10 *
+settings.damage,
+
+type: "purple",
+
+shootTimer: 1500
+
+});
+
+return;
+
+}
+
+
+const hp =
+80 *
+settings.health;
+
+
+enemies.push({
+
+x: position.x,
+
+y: position.y,
+
+radius: 20,
+
+health: hp,
+
+maxHealth: hp,
+
+speed:
+1 *
+settings.speed,
+
+damage:
+7 *
+settings.damage,
+
+type: "red",
+
+shootTimer: 1800
+
+});
+
+}
+
+
+/* =====================================================
+   SPAWNING
+===================================================== */
+
+function updateSpawning() {
+
+/*
+FIRST 10 RED KILLS ONLY.
+
+One purple enemy.
+
+After it is killed,
+no more purple enemies.
+*/
+
+if (
+redKills >= 10 &&
+!purpleSpawned
+) {
+
+purpleSpawned =
+true;
+
+spawnEnemy(
+"purple"
+);
+
+showMessage(
+"🟣 PURPLE ENEMY!"
+);
+
+}
+
+
+if (
+enemiesToSpawn > 0
+) {
+
+spawnTimer -= 16;
+
+
+if (
+spawnTimer <= 0
+) {
+
+spawnEnemy(
+"red"
+);
+
+enemiesToSpawn--;
+
+spawnTimer =
+450;
+
+}
+
+return;
+
+}
+
+
+if (
+enemies.length === 0
+) {
+
+wave++;
+
+enemiesToSpawn =
+5 +
+wave *
+2;
+
+
+if (
+wave % 5 === 0
+) {
+
+spawnEnemy(
+"boss"
+);
+
+showMessage(
+"👑 BOSS WAVE!"
+);
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   ENEMY UPDATE
+===================================================== */
+
+function updateEnemies() {
+
+for (
+let i =
+enemies.length - 1;
+
+i >= 0;
+
+i--
+) {
+
+const enemy =
+enemies[i];
+
+
+const angle =
+Math.atan2(
+
+player.y -
+enemy.y,
+
+player.x -
+enemy.x
+
+);
+
+
+const distance =
+Math.hypot(
+
+player.x -
+enemy.x,
+
+player.y -
+enemy.y
+
+);
+
+
+moveObject(
+
+enemy,
+
+Math.cos(angle) *
+enemy.speed,
+
+Math.sin(angle) *
+enemy.speed
+
+);
+
+
+enemy.shootTimer -= 16;
+
+
+if (
+enemy.shootTimer <= 0 &&
+distance < 700
+) {
+
+enemyShoot(enemy);
+
+enemy.shootTimer =
+enemy.type ===
+"boss"
+? 700
+: 1800;
+
+}
+
+
+if (
+distance <
+player.radius +
+enemy.radius
+) {
+
+damagePlayer(
+enemy.damage *
+.03
+);
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   ENEMY SHOOTING
+===================================================== */
+
+function enemyShoot(enemy) {
+
+const angle =
+Math.atan2(
+
+player.y -
+enemy.y,
+
+player.x -
+enemy.x
+
+);
+
+
+if (
+enemy.type === "boss"
+) {
+
+for (
+let i = -1;
+
+i <= 1;
+
+i++
+) {
+
+const shotAngle =
+angle +
+i *
+.25;
+
+
+enemyBullets.push({
+
+x: enemy.x,
+
+y: enemy.y,
+
+dx:
+Math.cos(
+shotAngle
+) * 4,
+
+dy:
+Math.sin(
+shotAngle
+) * 4,
+
+damage: 10,
+
+radius: 7
+
+});
+
+}
+
+return;
+
+}
+
+
+enemyBullets.push({
+
+x: enemy.x,
+
+y: enemy.y,
+
+dx:
+Math.cos(angle) * 4,
+
+dy:
+Math.sin(angle) * 4,
+
+damage: 6,
+
+radius: 6
+
+});
+
+}
+
+
+/* =====================================================
+   BULLETS
+===================================================== */
+
+function updateBullets() {
+
+for (
+let i =
+bullets.length - 1;
+
+i >= 0;
+
+i--
+) {
+
+const bullet =
+bullets[i];
+
+
+bullet.x +=
+bullet.dx;
+
+bullet.y +=
+bullet.dy;
+
+
+if (
+isWallCollision(
+
+bullet.x,
+
+bullet.y,
+
+bullet.radius
+
+)
+) {
+
+bullets.splice(
+i,
+1
+);
+
+continue;
+
+}
+
+
+if (
+
+bullet.x < 0 ||
+bullet.x >
+WORLD_WIDTH ||
+bullet.y < 0 ||
+bullet.y >
+WORLD_HEIGHT
+
+) {
+
+bullets.splice(
+i,
+1
+);
+
+continue;
+
+}
+
+
+let removed =
+false;
+
+
+for (
+let j =
+enemies.length - 1;
+
+j >= 0;
+
+j--
+) {
+
+const enemy =
+enemies[j];
+
+
+const distance =
+Math.hypot(
+
+bullet.x -
+enemy.x,
+
+bullet.y -
+enemy.y
+
+);
+
+
+if (
+distance <
+bullet.radius +
+enemy.radius
+) {
+
+enemy.health -=
+bullet.damage;
+
+
+createParticles(
+
+bullet.x,
+
+bullet.y,
+
+5
+
+);
+
+
+if (
+bullet.weapon !==
+"railgun"
+) {
+
+bullets.splice(
+i,
+1
+);
+
+removed =
+true;
+
+}
+
+
+if (
+enemy.health <= 0
+) {
+
+killEnemy(
+enemy,
+j
+);
+
+}
+
+
+if (removed)
+break;
+
+}
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   ENEMY BULLETS
+===================================================== */
+
+function updateEnemyBullets() {
+
+for (
+let i =
+enemyBullets.length - 1;
+
+i >= 0;
+
+i--
+) {
+
+const bullet =
+enemyBullets[i];
+
+
+bullet.x +=
+bullet.dx;
+
+bullet.y +=
+bullet.dy;
+
+
+if (
+isWallCollision(
+
+bullet.x,
+
+bullet.y,
+
+bullet.radius
+
+)
+) {
+
+enemyBullets.splice(
+i,
+1
+);
+
+continue;
+
+}
+
+
+const distance =
+Math.hypot(
+
+bullet.x -
+player.x,
+
+bullet.y -
+player.y
+
+);
+
+
+if (
+distance <
+bullet.radius +
+player.radius
+) {
+
+damagePlayer(
+bullet.damage
+);
+
+enemyBullets.splice(
+i,
+1
+);
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   KILL ENEMY
+===================================================== */
+
+function killEnemy(
+enemy,
+index
+) {
+
+enemies.splice(
+index,
+1
+);
+
+
+const settings =
+difficultySettings[
+difficulty
+];
+
+
+if (
+enemy.type ===
+"red"
+) {
+
+redKills++;
+
+score += 100;
+
+saveData.coins +=
+Math.floor(
+5 *
+settings.coins
+);
+
+addXP(25);
+
+}
+
+
+else if (
+enemy.type ===
+"purple"
+) {
+
+score += 250;
+
+saveData.coins +=
+Math.floor(
+30 *
+settings.coins
+);
+
+addXP(100);
+
+
+/*
+ONE BANDAGE.
+*/
+
+bandages.push({
+
+x: enemy.x,
+
+y: enemy.y,
+
+radius: 15
+
+});
+
+
+showMessage(
+"🩹 BANDAGE DROPPED!"
+);
+
+}
+
+
+else if (
+enemy.type ===
+"boss"
+) {
+
+score += 1000;
+
+saveData.coins +=
+Math.floor(
+500 *
+settings.coins
+);
+
+addXP(500);
+
+showMessage(
+"👑 BOSS DEFEATED!"
+);
+
+}
+
+
+if (
+score >
+saveData.bestScore
+) {
+
+saveData.bestScore =
+score;
+
+}
+
+
+saveGame();
+
+
+createParticles(
+enemy.x,
+enemy.y,
+20
+);
+
+}
+
+
+/* =====================================================
+   DAMAGE
+===================================================== */
+
+function damagePlayer(
+amount
+) {
+
+if (!gameRunning)
+return;
+
+
+player.health -=
+amount;
+
+
+if (
+player.health <= 0
+) {
+
+player.health = 0;
+
+playerDeath();
+
+}
+
+}
+
+
+/* =====================================================
+   XP
+===================================================== */
+
+function addXP(
+amount
+) {
+
+player.xp +=
+amount;
+
+
+while (
+player.xp >=
+player.xpNeeded
+) {
+
+player.xp -=
+player.xpNeeded;
+
+player.level++;
+
+player.xpNeeded =
+Math.floor(
+
+player.xpNeeded *
+1.3
+
+);
+
+player.maxHealth +=
+10;
+
+player.health =
+player.maxHealth;
+
+
+showMessage(
+"⭐ LEVEL UP!"
+);
+
+}
+
+
+/*
+SAVE LEVEL AND XP.
+*/
+
+saveData.level =
+player.level;
+
+saveData.xp =
+player.xp;
+
+saveData.xpNeeded =
+player.xpNeeded;
+
+saveGame();
+
+}
+
+
+/* =====================================================
+   PARTICLES
+===================================================== */
+
+function createParticles(
+x,
+y,
+count
+) {
+
+for (
+let i = 0;
+
+i < count;
+
+i++
+) {
+
+particles.push({
+
+x,
+
+y,
+
+dx:
+(
+Math.random() -
+.5
+) * 6,
+
+dy:
+(
+Math.random() -
+.5
+) * 6,
+
+life: 30
+
+});
+
+}
+
+}
+
+
+function updateParticles() {
+
+for (
+let i =
+particles.length - 1;
+
+i >= 0;
+
+i--
+) {
+
+const particle =
+particles[i];
+
+
+particle.x +=
+particle.dx;
+
+particle.y +=
+particle.dy;
+
+particle.life--;
+
+
+if (
+particle.life <= 0
+) {
+
+particles.splice(
+i,
+1
+);
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   DRAW BACKGROUND
+===================================================== */
+
+function drawBackground() {
+
+ctx.fillStyle =
+"#18252c";
+
+ctx.fillRect(
+
+0,
+0,
+canvas.width,
+canvas.height
+
+);
+
+
+ctx.strokeStyle =
+"#23353d";
+
+ctx.lineWidth = 1;
+
+
+const gridSize =
+50;
+
+
+const startX =
+-(
+Math.floor(
+camera.x /
+gridSize
+) *
+gridSize
+);
+
+
+const startY =
+-(
+Math.floor(
+camera.y /
+gridSize
+) *
+gridSize
+);
+
+
+for (
+let x = startX;
+
+x < canvas.width;
+
+x += gridSize
+) {
+
+ctx.beginPath();
+
+ctx.moveTo(
+x,
+0
+);
+
+ctx.lineTo(
+x,
+canvas.height
+);
+
+ctx.stroke();
+
+}
+
+
+for (
+let y = startY;
+
+y < canvas.height;
+
+y += gridSize
+) {
+
+ctx.beginPath();
+
+ctx.moveTo(
+0,
+y
+);
+
+ctx.lineTo(
+canvas.width,
+y
+);
+
+ctx.stroke();
+
+}
+
+}
+
+
+/* =====================================================
+   WALLS
+===================================================== */
+
+function drawWalls() {
+
+for (
+const wall of walls
+) {
+
+const x =
+wall.x -
+camera.x;
+
+const y =
+wall.y -
+camera.y;
+
+
+ctx.fillStyle =
+"#5c686e";
+
+ctx.fillRect(
+
+x,
+y,
+wall.w,
+wall.h
+
+);
+
+
+ctx.strokeStyle =
+"#aab4b8";
+
+ctx.strokeRect(
+
+x,
+y,
+wall.w,
+wall.h
+
+);
+
+}
+
+}
+
+
+/* =====================================================
+   PLAYER
+===================================================== */
+
+function drawPlayer() {
+
+const x =
+player.x -
+camera.x;
+
+const y =
+player.y -
+camera.y;
+
+
+ctx.save();
+
+ctx.translate(
+x,
+y
+);
+
+ctx.rotate(
+player.angle
+);
+
+
+ctx.fillStyle =
+"#ddd";
+
+ctx.fillRect(
+8,
+-5,
+34,
+10
+);
+
+
+ctx.beginPath();
+
+ctx.arc(
+
+0,
+0,
+player.radius,
+0,
+Math.PI * 2
+
+);
+
+ctx.fillStyle =
+"#08aaff";
+
+ctx.fill();
+
+ctx.strokeStyle =
+"white";
+
+ctx.lineWidth = 3;
+
+ctx.stroke();
+
+
+ctx.restore();
+
+}
+
+
+/* =====================================================
+   ENEMIES
+===================================================== */
+
+function drawEnemies() {
+
+for (
+const enemy of enemies
+) {
+
+const x =
+enemy.x -
+camera.x;
+
+const y =
+enemy.y -
+camera.y;
+
+
+let color =
+"#ed3030";
+
+
+if (
+enemy.type ===
+"purple"
+) {
+
+color =
+"#a73cff";
+
+}
+
+
+if (
+enemy.type ===
+"boss"
+) {
+
+color =
+"#a90000";
+
+}
+
+
+ctx.beginPath();
+
+ctx.arc(
+
+x,
+y,
+enemy.radius,
+0,
+Math.PI * 2
+
+);
+
+ctx.fillStyle =
+color;
+
+ctx.fill();
+
+ctx.strokeStyle =
+"white";
+
+ctx.lineWidth = 2;
+
+ctx.stroke();
+
+
+const barWidth =
+enemy.radius * 2;
+
+
+ctx.fillStyle =
+"#222";
+
+ctx.fillRect(
+
+x -
+barWidth / 2,
+
+y -
+enemy.radius -
+10,
+
+barWidth,
+
+5
+
+);
+
+
+ctx.fillStyle =
+"#42e85b";
+
+ctx.fillRect(
+
+x -
+barWidth / 2,
+
+y -
+enemy.radius -
+10,
+
+barWidth *
+Math.max(
+
+0,
+
+enemy.health /
+enemy.maxHealth
+
+),
+
+5
+
+);
+
+
+if (
+enemy.type ===
+"purple"
+) {
+
+ctx.fillStyle =
+"white";
+
+ctx.font =
+"bold 20px Arial";
+
+ctx.textAlign =
+"center";
+
+ctx.fillText(
+"+",
+x,
+y + 7
+);
+
+}
+
+
+if (
+enemy.type ===
+"boss"
+) {
+
+ctx.fillStyle =
+"#ffd338";
+
+ctx.font =
+"bold 18px Arial";
+
+ctx.textAlign =
+"center";
+
+ctx.fillText(
+"BOSS",
+x,
+y + 7
+);
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   BULLETS
+===================================================== */
+
+function drawBullets() {
+
+for (
+const bullet of bullets
+) {
+
+let color =
+"#fff044";
+
+
+if (
+bullet.weapon ===
+"laser"
+) {
+
+color =
+"#ff4cff";
+
+}
+
+
+if (
+bullet.weapon ===
+"plasma"
+) {
+
+color =
+"#45ffff";
+
+}
+
+
+if (
+bullet.weapon ===
+"railgun"
+) {
+
+color =
+"#ff731c";
+
+}
+
+
+ctx.beginPath();
+
+ctx.arc(
+
+bullet.x -
+camera.x,
+
+bullet.y -
+camera.y,
+
+bullet.radius,
+
+0,
+Math.PI * 2
+
+);
+
+ctx.fillStyle =
+color;
+
+ctx.fill();
+
+}
+
+
+for (
+const bullet of
+enemyBullets
+) {
+
+ctx.beginPath();
+
+ctx.arc(
+
+bullet.x -
+camera.x,
+
+bullet.y -
+camera.y,
+
+bullet.radius,
+
+0,
+Math.PI * 2
+
+);
+
+ctx.fillStyle =
+"#ff2222";
+
+ctx.fill();
+
+}
+
+}
+
+
+/* =====================================================
+   BANDAGES
+===================================================== */
+
+function drawBandages() {
+
+for (
+const bandage of bandages
+) {
+
+const x =
+bandage.x -
+camera.x;
+
+const y =
+bandage.y -
+camera.y;
+
+
+ctx.fillStyle =
+"#eee";
+
+ctx.fillRect(
+
+x - 14,
+y - 10,
+28,
+20
+
+);
+
+
+ctx.fillStyle =
+"#d82222";
+
+ctx.fillRect(
+
+x - 3,
+y - 8,
+6,
+16
+
+);
+
+ctx.fillRect(
+
+x - 8,
+y - 3,
+16,
+6
+
+);
+
+
+ctx.strokeStyle =
+"#111";
+
+ctx.strokeRect(
+
+x - 14,
+y - 10,
+28,
+20
+
+);
+
+}
+
+}
+
+
+/* =====================================================
+   PARTICLES
+===================================================== */
+
+function drawParticles() {
+
+for (
+const particle of particles
+) {
+
+ctx.globalAlpha =
+particle.life / 30;
+
+ctx.fillStyle =
+"#ffd000";
+
+ctx.beginPath();
+
+ctx.arc(
+
+particle.x -
+camera.x,
+
+particle.y -
+camera.y,
+
+3,
+
+0,
+Math.PI * 2
+
+);
+
+ctx.fill();
+
+}
+
+ctx.globalAlpha = 1;
+
+}
+
+
+/* =====================================================
+   MINIMAP
+===================================================== */
+
+function drawMinimap() {
+
+const size =
+180;
+
+const padding =
+15;
+
+const mapX =
+canvas.width -
+size -
+padding;
+
+const mapY =
+padding;
+
+
+ctx.fillStyle =
+"rgba(0,0,0,.78)";
+
+ctx.fillRect(
+
+mapX,
+mapY,
+size,
+size
+
+);
+
+
+ctx.strokeStyle =
+"#aaa";
+
+ctx.strokeRect(
+
+mapX,
+mapY,
+size,
+size
+
+);
+
+
+const scaleX =
+size /
+WORLD_WIDTH;
+
+const scaleY =
+size /
+WORLD_HEIGHT;
+
+
+/* Walls */
+
+ctx.fillStyle =
+"#777";
+
+for (
+const wall of walls
+) {
+
+ctx.fillRect(
+
+mapX +
+wall.x *
+scaleX,
+
+mapY +
+wall.y *
+scaleY,
+
+wall.w *
+scaleX,
+
+wall.h *
+scaleY
+
+);
+
+}
+
+
+/* Enemies */
+
+for (
+const enemy of enemies
+) {
+
+if (
+enemy.type ===
+"purple"
+) {
+
+ctx.fillStyle =
+"#a73cff";
+
+}
+else {
+
+ctx.fillStyle =
+"#ff3333";
+
+}
+
+
+ctx.beginPath();
+
+ctx.arc(
+
+mapX +
+enemy.x *
+scaleX,
+
+mapY +
+enemy.y *
+scaleY,
+
+enemy.type ===
+"boss"
+? 5
+: 3,
+
+0,
+Math.PI * 2
+
+);
+
+ctx.fill();
+
+}
+
+
+/* Bandages */
+
+ctx.fillStyle =
+"white";
+
+for (
+const bandage of bandages
+) {
+
+ctx.fillRect(
+
+mapX +
+bandage.x *
+scaleX -
+2,
+
+mapY +
+bandage.y *
+scaleY -
+2,
+
+4,
+4
+
+);
+
+}
+
+
+/* Player */
+
+ctx.fillStyle =
+"#00c8ff";
+
+ctx.beginPath();
+
+ctx.arc(
+
+mapX +
+player.x *
+scaleX,
+
+mapY +
+player.y *
+scaleY,
+
+5,
+
+0,
+Math.PI * 2
+
+);
+
+ctx.fill();
+
+}
+
+
+/* =====================================================
+   UI
+===================================================== */
+
+function updateUI() {
+
+const gun =
+weapons[player.weapon];
+
+
+document.getElementById(
+"healthText"
+).textContent =
+Math.ceil(
+Math.max(
+0,
+player.health
+)
+);
+
+
+document.getElementById(
+"weaponText"
+).textContent =
+gun.name;
+
+
+document.getElementById(
+"ammoText"
+).textContent =
+gun.ammo +
+" / " +
+gun.maxAmmo;
+
+
+document.getElementById(
+"coinsText"
+).textContent =
+Math.floor(
+saveData.coins
+);
+
+
+document.getElementById(
+"levelText"
+).textContent =
+player.level;
+
+
+document.getElementById(
+"xpText"
+).textContent =
+Math.floor(
+player.xp
+) +
+" / " +
+player.xpNeeded;
+
+
+document.getElementById(
+"scoreText"
+).textContent =
+score;
+
+
+document.getElementById(
+"bestText"
+).textContent =
+saveData.bestScore;
+
+
+document.getElementById(
+"waveText"
+).textContent =
+wave;
+
+
+document.getElementById(
+"redKillsText"
+).textContent =
+Math.min(
+redKills,
+10
+);
+
+
+/* Boss */
+
+const boss =
+enemies.find(
+function(enemy) {
+
+return enemy.type ===
+"boss";
+
+}
+);
+
+
+const bossUI =
+document.getElementById(
+"bossUI"
+);
+
+
+if (boss) {
+
+bossUI.style.display =
+"block";
+
+
+document.getElementById(
+"bossHealth"
+).style.width =
+
+Math.max(
+
+0,
+
+boss.health /
+boss.maxHealth *
+100
+
+) + "%";
+
+}
+else {
+
+bossUI.style.display =
+"none";
+
+}
+
+}
+
+
+/* =====================================================
+   MESSAGE
+===================================================== */
+
+function showMessage(text) {
+
+const message =
+document.getElementById(
+"message"
+);
+
+message.textContent =
+text;
+
+messageTimer =
+180;
+
+}
+
+
+/* =====================================================
+   SHOP
+===================================================== */
+
+function openGuns() {
+
+updateShop();
+
+document
+.getElementById(
+"gunScreen"
+)
+.classList.remove(
+"hidden"
+);
+
+}
+
+
+function closeGuns() {
+
+document
+.getElementById(
+"gunScreen"
+)
+.classList.add(
+"hidden"
+);
+
+}
+
+
+function updateShop() {
+
+document.getElementById(
+"shopCoins"
+).textContent =
+Math.floor(
+saveData.coins
+);
+
+
+const names = [
+
+"shotgun",
+
+"smg",
+
+"rifle",
+
+"laser",
+
+"plasma",
+
+"railgun"
+
+];
+
+
+for (
+const name of names
+) {
+
+const button =
+document.getElementById(
+name +
+"Button"
+);
+
+
+if (
+ownedWeapons[name]
+) {
+
+button.textContent =
+
+player.weapon ===
+name
+
+? "EQUIPPED"
+
+: "EQUIP";
+
+}
+else {
+
+button.textContent =
+
+"BUY " +
+weapons[name].price +
+" 🪙";
+
+}
+
+}
+
+}
+
+
+/* =====================================================
+   BUY / EQUIP
+===================================================== */
+
+function buyOrEquip(
+weaponName
+) {
+
+if (
+ownedWeapons[weaponName]
+) {
+
+equipWeapon(
+weaponName
+);
+
+return;
+
+}
+
+
+const price =
+weapons[weaponName].price;
+
+
+if (
+saveData.coins <
+price
+) {
+
+showMessage(
+"❌ NOT ENOUGH COINS!"
+);
+
+return;
+
+}
+
+
+saveData.coins -=
+price;
+
+ownedWeapons[weaponName] =
+true;
+
+
+equipWeapon(
+weaponName
+);
+
+saveGame();
+
+updateShop();
+
+updateUI();
+
+showMessage(
+"🔫 " +
+weapons[weaponName].name +
+" PURCHASED!"
+);
+
+}
+
+
+/* =====================================================
+   EQUIP
+===================================================== */
+
+function equipWeapon(
+weaponName
+) {
+
+if (
+!ownedWeapons[weaponName]
+) {
+
+return;
+
+}
+
+
+player.weapon =
+weaponName;
+
+saveData.equippedWeapon =
+weaponName;
+
+
+weapons[weaponName].ammo =
+weapons[weaponName].maxAmmo;
+
+
+saveGame();
+
+updateShop();
+
+updateSwitch();
+
+updateUI();
+
+}
+
+
+/* =====================================================
+   SWITCH
+===================================================== */
+
+function openSwitch() {
+
+updateSwitch();
+
+document
+.getElementById(
+"switchScreen"
+)
+.classList.remove(
+"hidden"
+);
+
+}
+
+
+function closeSwitch() {
+
+document
+.getElementById(
+"switchScreen"
+)
+.classList.add(
+"hidden"
+);
+
+}
+
+
+function updateSwitch() {
+
+const list =
+document.getElementById(
+"switchList"
+);
+
+list.innerHTML = "";
+
+
+for (
+const name in weapons
+) {
+
+const button =
+document.createElement(
+"button"
+);
+
+
+if (
+ownedWeapons[name]
+) {
+
+button.textContent =
+
+weapons[name].name +
+
+(
+player.weapon ===
+name
+
+? " ✅"
+
+: ""
+);
+
+
+button.addEventListener(
+"click",
+function() {
+
+equipWeapon(
+name
+);
+
+closeSwitch();
+
+}
+);
+
+}
+else {
+
+button.textContent =
+weapons[name].name +
+" 🔒";
+
+button.disabled =
+true;
+
+}
+
+
+list.appendChild(
+button
+);
+
+}
+
+}
+
+
+/* =====================================================
+   PAUSE
+===================================================== */
+
+function togglePause() {
+
+if (!gameRunning)
+return;
+
+
+gamePaused =
+!gamePaused;
+
+
+document
+.getElementById(
+"pauseScreen"
+)
+.classList.toggle(
+"hidden",
+!gamePaused
+);
+
+}
+
+
+/* =====================================================
+   DEATH
+===================================================== */
+
+function playerDeath() {
+
+gameRunning =
+false;
+
+gamePaused =
+false;
+
+mouse.down =
+false;
+
+
+/*
+IMPORTANT:
+
+Save BEFORE showing
+death screen.
+
+Coins are already stored
+in saveData.
+*/
+
+saveData.equippedWeapon =
+player.weapon;
+
+saveData.level =
+player.level;
+
+saveData.xp =
+player.xp;
+
+saveData.xpNeeded =
+player.xpNeeded;
+
+
+if (
+score >
+saveData.bestScore
+) {
+
+saveData.bestScore =
+score;
+
+}
+
+
+saveGame();
+
+
+document.getElementById(
+"finalScore"
+).textContent =
+score;
+
+
+document.getElementById(
+"finalWave"
+).textContent =
+wave;
+
+
+document.getElementById(
+"finalLevel"
+).textContent =
+player.level;
+
+
+document.getElementById(
+"finalCoins"
+).textContent =
+Math.floor(
+saveData.coins
+);
+
+
+document
+.getElementById(
+"deathScreen"
+)
+.classList.remove(
+"hidden"
+);
+
+}
+
+
+/* =====================================================
+   PLAY AGAIN
+===================================================== */
+
+function playAgain() {
+
+document
+.getElementById(
+"deathScreen"
+)
+.classList.add(
+"hidden"
+);
+
+enterFullscreen();
+
+resetRun();
+
+gameRunning =
+true;
+
+gamePaused =
+false;
+
+lastTime = 0;
+
+requestAnimationFrame(
+gameLoop
+);
+
+}
+
+
+/* =====================================================
+   MAIN MENU
+===================================================== */
+
+function goMainMenu() {
+
+gameRunning =
+false;
+
+gamePaused =
+false;
+
+saveGame();
+
+
+document
+.getElementById(
+"deathScreen"
+)
+.classList.add(
+"hidden"
+);
+
+document
+.getElementById(
+"gunScreen"
+)
+.classList.add(
+"hidden"
+);
+
+document
+.getElementById(
+"switchScreen"
+)
+.classList.add(
+"hidden"
+);
+
+document
+.getElementById(
+"pauseScreen"
+)
+.classList.add(
+"hidden"
+);
+
+document
+.getElementById(
+"startScreen"
+)
+.classList.remove(
+"hidden"
+);
+
+}
+
+
+/* =====================================================
+   RESET ALL SAVE DATA
+===================================================== */
+
+function resetSave() {
+
+const confirmed =
+confirm(
+
+"Are you sure you want to delete ALL saved coins, weapons, level and score?"
+
+);
+
+
+if (!confirmed)
+return;
+
+
+localStorage.removeItem(
+SAVE_KEY
+);
+
+
+/*
+Reset current memory too.
+*/
+
+saveData =
+JSON.parse(
+JSON.stringify(
+defaultSave
+)
+);
+
+
+difficulty =
+"easy";
+
+
+player.weapon =
+"pistol";
+
+player.level =
+1;
+
+player.xp =
+0;
+
+player.xpNeeded =
+100;
+
+
+for (
+const name in ownedWeapons
+) {
+
+ownedWeapons[name] =
+name ===
+"pistol";
+
+}
+
+
+saveGame();
+
+updateUI();
+
+updateShop();
+
+updateSwitch();
+
+
+document
+.querySelectorAll(
+".diff"
+)
+.forEach(
+function(option) {
+
+option.classList.remove(
+"selected"
+);
+
+}
+);
+
+
+document
+.querySelector(
+'[data-difficulty="easy"]'
+)
+.classList.add(
+"selected"
+);
+
+
+showMessage(
+"💾 SAVE RESET"
+);
+
+}
+
+
+/* =====================================================
+   DRAW GAME
+===================================================== */
+
+function drawGame() {
+
+drawBackground();
+
+drawWalls();
+
+drawBandages();
+
+drawBullets();
+
+drawEnemies();
+
+drawParticles();
+
+drawPlayer();
+
+drawMinimap();
+
+}
+
+
+/* =====================================================
+   GAME LOOP
+===================================================== */
+
+let lastTime = 0;
+
+
+function gameLoop(
+timestamp
+) {
+
+if (!gameRunning)
+return;
+
+
+requestAnimationFrame(
+gameLoop
+);
+
+
+if (gamePaused) {
+
+drawGame();
+
+updateUI();
+
+return;
+
+}
+
+
+let delta =
+timestamp -
+lastTime;
+
+
+if (
+delta > 50
+) {
+
+delta = 50;
+
+}
+
+
+lastTime =
+timestamp;
+
+
+if (
+shootCooldown > 0
+) {
+
+shootCooldown -=
+delta;
+
+if (
+shootCooldown < 0
+) {
+
+shootCooldown = 0;
+
+}
+
+}
+
+
+updatePlayer();
+
+updateReload();
+
+updateSpawning();
+
+updateEnemies();
+
+updateBullets();
+
+updateEnemyBullets();
+
+updateParticles();
+
+
+if (
+mouse.down
+) {
+
+shoot();
+
+}
+
+
+if (
+messageTimer > 0
+) {
+
+messageTimer--;
+
+
+if (
+messageTimer <= 0
+) {
+
+document.getElementById(
+"message"
+).textContent =
+"";
+
+}
+
+}
+
+
+drawGame();
+
+updateUI();
+
+}
+
+
+/* =====================================================
+   MENU EVENTS
+===================================================== */
+
+
+/* Difficulty */
+
+document
+.querySelectorAll(
+".diff"
+)
+.forEach(
+function(option) {
+
+option.addEventListener(
+"click",
+function() {
+
+difficulty =
+option.dataset.difficulty;
+
+saveData.difficulty =
+difficulty;
+
+saveGame();
+
+
+document
+.querySelectorAll(
+".diff"
+)
+.forEach(
+function(other) {
+
+other.classList.remove(
+"selected"
+);
+
+}
+);
+
+
+option.classList.add(
+"selected"
+);
+
+}
+);
+
+}
+);
+
+
+/* Start */
+
+document
+.getElementById(
+"startButton"
+)
+.addEventListener(
+"click",
+startGame
+);
+
+
+/* Guns */
+
+document
+.getElementById(
+"gunsButton"
+)
+.addEventListener(
+"click",
+openGuns
+);
+
+document
+.getElementById(
+"startGunsButton"
+)
+.addEventListener(
+"click",
+openGuns
+);
+
+document
+.getElementById(
+"pauseGunsButton"
+)
+.addEventListener(
+"click",
+openGuns
+);
+
+document
+.getElementById(
+"deathGunsButton"
+)
+.addEventListener(
+"click",
+openGuns
+);
+
+
+/* Close guns */
+
+document
+.getElementById(
+"closeGunsButton"
+)
+.addEventListener(
+"click",
+closeGuns
+);
+
+
+/* Weapon shop */
+
+document
+.querySelectorAll(
+"[data-weapon]"
+)
+.forEach(
+function(button) {
+
+button.addEventListener(
+"click",
+function() {
+
+buyOrEquip(
+button.dataset.weapon
+);
+
+}
+);
+
+}
+);
+
+
+/* Pistol */
+
+document
+.querySelector(
+"[data-equip='pistol']"
+)
+.addEventListener(
+"click",
+function() {
+
+equipWeapon(
+"pistol"
+);
+
+}
+);
+
+
+/* Switch */
+
+document
+.getElementById(
+"switchButton"
+)
+.addEventListener(
+"click",
+openSwitch
+);
+
+document
+.getElementById(
+"pauseSwitchButton"
+)
+.addEventListener(
+"click",
+openSwitch
+);
+
+document
+.getElementById(
+"deathSwitchButton"
+)
+.addEventListener(
+"click",
+openSwitch
+);
+
+
+/* Close switch */
+
+document
+.getElementById(
+"closeSwitchButton"
+)
+.addEventListener(
+"click",
+closeSwitch
+);
+
+
+/* Pause */
+
+document
+.getElementById(
+"pauseButton"
+)
+.addEventListener(
+"click",
+togglePause
+);
+
+document
+.getElementById(
+"continueButton"
+)
+.addEventListener(
+"click",
+togglePause
+);
+
+
+/* Play again */
+
+document
+.getElementById(
+"playAgainButton"
+)
+.addEventListener(
+"click",
+playAgain
+);
+
+
+/* Main menu */
+
+document
+.getElementById(
+"mainMenuButton"
+)
+.addEventListener(
+"click",
+goMainMenu
+);
+
+
+/* Reset */
+
+document
+.getElementById(
+"resetSaveButton"
+)
+.addEventListener(
+"click",
+resetSave
+);
+
+
+/* =====================================================
+   INITIALIZATION
+===================================================== */
+
+createWalls();
+
+updateUI();
+
+updateShop();
+
+updateSwitch();
+
+
+/*
+Show saved difficulty.
+*/
+
+document
+.querySelectorAll(
+".diff"
+)
+.forEach(
+function(option) {
+
+if (
+option.dataset.difficulty ===
+difficulty
+) {
+
+option.classList.add(
+"selected"
+);
+
+}
+else {
+
+option.classList.remove(
+"selected"
+);
+
+}
+
+}
+);
+
+
+/*
+Initial drawing.
+*/
+
+drawGame();
+
+</script>
+
+</body>
+</html>
